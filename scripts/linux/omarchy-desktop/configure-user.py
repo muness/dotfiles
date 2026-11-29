@@ -89,7 +89,6 @@ hl.config({
 })
 ''')
     (config / 'hypr/bindings.lua').write_text('''-- Existing applications, launched in UWSM application scopes.
-o.bind("SUPER + Return", "Terminal", "omarchy-launch-terminal")
 o.bind("SUPER + B", "Browser", [[uwsm-app -- "$(omarchy-cmd-default-browser)"]])
 o.bind("SUPER + E", "Files", "uwsm-app -- nautilus")
 ''')
