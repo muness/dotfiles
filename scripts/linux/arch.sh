@@ -13,7 +13,8 @@ arch_optional=(clang cmake ninja automake pkgconf openssl protobuf zig bats ansi
   pandoc libvips espeak-ng whisper.cpp caddy iperf3 lftp tailscale
   smartmontools dfu-util qemu-system-aarch64 squashfs-tools xorriso android-tools
   ollama podman distrobox)
-arch_desktop=(cosmic-greeter flatpak networkmanager wireless-regdb wl-clipboard noto-fonts-emoji jq bluez bluez-utils bluez-obex)
+arch_desktop=(cosmic-greeter flatpak networkmanager wireless-regdb wl-clipboard noto-fonts-emoji jq
+  bluez bluez-utils bluez-obex usbmuxd libimobiledevice)
 arch_desktop_optional=(keepassxc syncthing chromium vlc satty openssh-askpass)
 
 # Pacman has no --skip-unavailable. Resolve optional packages from the synced
