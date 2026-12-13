@@ -1,0 +1,14 @@
+#!/bin/bash
+# Omarchy already sent the native warning and handles threshold crossings.
+set -eu
+level=${1:-}
+[[ $level =~ ^([0-9]|10)$ ]] || exit 0
+
+# A weak charger can leave the battery discharging while plugged in.
+ac=/sys/class/power_supply/macsmc-ac/online
+[[ -r $ac && $(<"$ac") == 0 ]] || exit 0
+
+reminder="$HOME/.local/bin/reminderctl"
+[[ -x $reminder ]] || exit 0
+exec "$reminder" notify "battery:low-$(date +%s)" "Battery at $level%" \
+  --body "Plug in your MacBook and save your work." --show
