@@ -73,6 +73,8 @@ omarchy bar put omarchy.tailscale --after omarchy.tray  # if Tailscale is instal
 omarchy toggle animations off
 ```
 
+For USB permissions, automatic imports and Speakr delivery, see [HiDock auto-import](call-memory-hidock.md).
+
 Once Call Memory is running, click the tray chevron and **Pin** `call-memory`. This keeps existing pins and changes no app accounts. No work-specific widgets are included. The built-in dock is at the bottom, with `first-app` visibility and `auto` background; don't install the optional dock-switcher recipe for this setup.
 
 The reference uses **Tokyo Night**, **JetBrainsMono Nerd Font**, **Papercraft** icons, and **16 px** Omarchy text. Select those via Omarchy's theme/font/icon menus; `omarchy display text size 16` also changes GTK and terminal sizing, so skip it on a shared desktop profile unless you want that. The screensaver is disabled (`omarchy toggle screensaver` only if currently enabled); keep idle **lock** enabled at 300 seconds. The default agent is selected with `omarchy default agent codex`; authorize it separately rather than copying account files.

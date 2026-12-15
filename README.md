@@ -39,6 +39,8 @@ Already running native Omarchy instead of COSMIC? Use the opt-in
 [Omarchy session restore](docs/omarchy-session.md) for Tern, camera-safe
 fullscreen, monitor profiles and the tray. It does not change the Asahi installer.
 
+For Call Memory on the Linux laptop, see [HiDock auto-import and Speakr setup](docs/call-memory-hidock.md).
+
 Run `bash ~/dotfiles/scripts/linux/vendor-apps.sh` to install or update the
 manually managed desktop apps. With no app names it includes Tether, 1Password,
 Zed, Chrome and ChatGPT; Arch also includes Claude Desktop, Codex and (on ARM64)
