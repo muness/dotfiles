@@ -42,27 +42,33 @@ Tern's own appearance is separate from its desktop selection. The ordinary [`ter
 }
 ```
 
-**Notched MacBook only:** use the top bar provided by Omarchy with `omarchy-mac`'s `/usr/share/omarchy-platform/display-cutouts.json`. After Omarchy's defaults/toggles in `~/.config/hypr/hyprland.lua`, but **before** hyprmoncfg's final include, add this line once:
+## Camera cutout
 
-```lua
-require("hypr.cutout-fullscreen")
+On the 14-inch **J414c**, start in a working Omarchy session with `omarchy-mac` installed, the stock **top** bar and the full `3024×1964` internal panel enabled (see [Monitors](#monitors-recreate-dont-transplant)). Run as the desktop user, with or without the Stow step above:
+
+```sh
+~/dotfiles/scripts/linux/install-omarchy-cutout
 ```
 
-The guard handles application fullscreen requests and replaces the normal `Super+F` fullscreen binding. Only `eDP-1` in the full **3024×1964** mode uses maximized geometry under the reserved camera strip while reporting fullscreen to the app. External displays and the cropped panel mode keep normal fullscreen. It does not add a global gap or choose a display mode. After making this edit on the restored laptop, run `hyprctl reload && hyprctl configerrors`; test app fullscreen and `Super+F`, including moving the window to an external display and back. To undo, remove the `require` first, then `stow --delete --dir="$HOME/dotfiles" --target="$HOME" omarchy-session`.
+The installer links the [whole bar plugin](../scripts/linux/muness.cutout-bar) and fullscreen guard, inserts `require("hypr.cutout-fullscreen")` after Omarchy's toggles and before hyprmoncfg, selects the bar, and reloads and checks Hyprland. It backs up changed settings and refuses another custom bar or conflicting files. Rerunning is safe. `--files-only` stages links and the Lua include for an offline home; run normally at login to select the bar and validate.
+
+Stock Hyprland works without patching. The plugin extends Omarchy's own cutout table when [optional hardware supersampling](https://github.com/muness/my-laptop-setup/tree/main/hyprland-dcp) changes the reported size. It keeps the widget layout and places the clock beside the tray. Check `hyprctl monitors`: at `4536×2946` and scale 2 the top reservation is 48 logical pixels. Test app fullscreen and `Super+F`: both should clear the camera. External displays and the cropped panel keep normal fullscreen.
+
+To undo, run `omarchy bar use omarchy.bar`, remove the `require("hypr.cutout-fullscreen")` line, then run `hyprctl reload && hyprctl configerrors`. Only then unlink the plugin and guard if no longer needed. Keep the checkout in place while the links are active.
 
 ## Monitors: recreate, don't transplant
 
 Use [hyprmoncfg](https://github.com/crmne/hyprmoncfg) as the monitor manager. The existing [vendor installer](linux-app-updates.md) accepts `bash ~/dotfiles/scripts/linux/vendor-apps.sh hyprmoncfg` on Arch. From the new Omarchy session:
 
-1. Run `hyprmoncfg` and choose the built-in panel's supported full native mode. The reference 14-inch panel uses **3024×1964, 120 Hz, scale 1**, not the 3024×1890 cropped mode in the older desktop recipe. Pick supported settings for your own display.
+1. Run `hyprmoncfg` and choose the built-in panel's supported full native mode. For the J414c hardware scaling setup use **3024×1964, 60 Hz, scale 1.33333**, not the 3024×1890 cropped mode or the supersampled render size. Pick supported settings for your own display.
 2. Save a named profile with `s` in the TUI, then `hyprmoncfg apply NAME` (substitute your saved name). If management was handed back to Omarchy, use `hyprmoncfg manage`.
-3. Run `hyprmoncfg doctor` to check its generated include loads last, and `hyprmoncfg status` to see the active profile. Don't configure the same display a second time via the Omarchy panel. The reference uses manual selection, not an enabled `hyprmoncfgd` service. `hyprmoncfg unmanage` hands control back.
+3. Run `hyprmoncfg doctor` to check its generated include loads last, and `hyprmoncfg status` to see the active profile. Don't configure the same display a second time via the Omarchy panel. `hyprmoncfg unmanage` hands control back.
 
 Profiles and generated monitor rules belong to the local hardware: do not copy EDIDs, connector descriptions, generated `hyprmoncfg-monitors.lua`, or Omarchy's saved monitor state to a new machine.
 
 ## Bar, tray and appearance
 
-Start with the built-in bar and dock; there is no need to restore a full `shell.json`. From the new Omarchy session, apply the preferences you want:
+Use the built-in bar or the [cutout bar](#camera-cutout) and the stock dock; there's no need to restore a full `shell.json`. From the new Omarchy session, apply the preferences you want:
 
 ```sh
 omarchy bar position top

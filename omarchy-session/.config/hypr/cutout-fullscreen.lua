@@ -6,7 +6,10 @@ local lastMax = {}
 
 local function onPanel(w)
   local m = w.monitor
-  return m and m.name == panel and m.width == 3024 and m.height == 1964
+  -- Supersampling scales both dimensions, with up to two rows of rounding.
+  -- A cropped 16:10 mode does not include the camera strip.
+  return m and m.name == panel and m.width >= 3024 and
+    math.abs(m.height - 1964 * m.width / 3024) <= 2
 end
 
 local function state(w, internal, client)

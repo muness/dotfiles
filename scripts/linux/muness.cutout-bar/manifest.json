@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "muness.cutout-bar",
+  "name": "Supersampled MacBook bar",
+  "version": "1.0.0",
+  "author": "Muness Castle",
+  "description": "Use Omarchy's camera cutout layout at the MacBook's supersampled render size.",
+  "kinds": ["bar"],
+  "entryPoints": { "bar": "CutoutBar.qml" }
+}

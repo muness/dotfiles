@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Install the J414C fullscreen guard and supersampling-aware Omarchy bar."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+GUARD = HERE.parents[1] / 'omarchy-session/.config/hypr/cutout-fullscreen.lua'
+PLUGIN = HERE / 'muness.cutout-bar'
+CONFIG = Path.home() / '.config'
+LUA = CONFIG / 'hypr/hyprland.lua'
+SHELL = CONFIG / 'omarchy/shell.json'
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def check_session():
+    if os.geteuid() == 0 or not os.getenv('HYPRLAND_INSTANCE_SIGNATURE') or not os.getenv('WAYLAND_DISPLAY'):
+        raise SystemExit('Run as the desktop user in an active Omarchy session.')
+    if Path(os.getenv('XDG_CONFIG_HOME') or CONFIG) != CONFIG:
+        raise SystemExit('Expected Omarchy configuration in ~/.config.')
+    if b'apple,j414c' not in Path('/proc/device-tree/compatible').read_bytes().split(b'\0'):
+        raise SystemExit('Only the J414C MacBook Pro is supported.')
+    panels = json.loads(Path('/usr/share/omarchy-platform/display-cutouts.json').read_text())['panels']
+    if not any(p['connector'] == 'eDP' and p['width'] == 3024 and p['height'] == 1964 and p['top'] == 64
+               for p in panels):
+        raise SystemExit('Missing the 3024x1964 camera strip in omarchy-mac.')
+    monitors = json.loads(output('hyprctl', '-j', 'monitors'))
+    if not any(m['name'] == 'eDP-1' and m['width'] >= 3024 and
+               abs(m['height'] - 1964 * m['width'] / 3024) <= 2 for m in monitors):
+        raise SystemExit('Select the full 3024x1964 eDP-1 mode or its supersampled equivalent first.')
+    if output('omarchy-shell', 'shell', 'ping') != 'ok':
+        raise SystemExit('Omarchy shell is not ready.')
+    check_errors()
+    subprocess.run(['omarchy', 'plugin', 'validate', PLUGIN], check=True)
+
+
+def check_errors():
+    errors = output('hyprctl', 'configerrors')
+    if errors:
+        raise SystemExit(f'Hyprland configuration errors:\n{errors}')
+
+
+def with_guard(text):
+    # Only edit the standard Omarchy sequence. Never append after hyprmoncfg.
+    lines = text.splitlines(keepends=True)
+    modules = []
+    for i, line in enumerate(lines):
+        code = line.partition('--')[0].strip()
+        match = re.fullmatch(r'''require\s*(?:\(\s*)?["']([^"']+)["']\s*\)?\s*;?''', code)
+        if match and match[1] in ('default.hypr.omarchy', 'default.hypr.toggles', 'hypr.cutout-fullscreen'):
+            modules.append(match[1])
+            if match[1] == 'default.hypr.toggles':
+                insert = i + 1
+        elif 'cutout-fullscreen' in code:
+            raise SystemExit(f'Unrecognized fullscreen include in {LUA}.')
+        if 'hyprmoncfg-monitors.lua' in code:
+            modules.append('hyprmoncfg')
+    if modules and modules[-1] == 'hyprmoncfg':
+        modules.pop()
+    defaults = ['default.hypr.omarchy', 'default.hypr.toggles']
+    if modules == defaults + ['hypr.cutout-fullscreen']:
+        return text
+    if modules != defaults:
+        raise SystemExit(f'Expected Omarchy defaults, toggles, then optional hyprmoncfg in {LUA}.')
+    newline = '\r\n' if '\r\n' in text else '\n'
+    if not lines[insert - 1].endswith('\n'):
+        lines[insert - 1] += newline
+    lines.insert(insert, 'require("hypr.cutout-fullscreen")' + newline)
+    return ''.join(lines)
+
+
+def check_bar():
+    config = json.loads(SHELL.read_text()) if SHELL.exists() else {}
+    if not isinstance(config, dict) or not isinstance(config.get('bar', {}), dict):
+        raise SystemExit(f'Unrecognized bar configuration in {SHELL}.')
+    bar = config.get('bar', {})
+    current = bar.get('id', 'omarchy.bar')
+    if current not in ('omarchy.bar', PLUGIN.name) or bar.get('position', 'top') != 'top':
+        raise SystemExit('Select the stock Omarchy top bar first; refusing to replace a custom bar or move it.')
+    # `omarchy bar use` normalizes these fields. Do not let it discard unknown settings.
+    layout = bar.get('layout', {})
+    if (config.get('version', 1) != 1 or not isinstance(config.get('plugins', []), list)
+            or not isinstance(layout, dict) or not all(isinstance(layout.get(key, []), list)
+                for key in ('left', 'centerBegin', 'center', 'centerEnd', 'right'))):
+        raise SystemExit(f'Unsupported shell settings in {SHELL}.')
+    return current
+
+
+def backup(path):
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.bak.', delete=False) as saved:
+        shutil.copy2(path, saved.name)
+    print(f'Backup: {saved.name}', flush=True)
+    return saved.name
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--files-only', action='store_true', help=(
+        'Stage links and the Lua require under $HOME/.config using an existing Omarchy hyprland.lua. '
+        'Skips hardware checks, CLI validation and IPC; leaves shell.json and bar selection untouched.'))
+    live = not parser.parse_args().files_only
+    if live:
+        check_session()
+
+    links = {LUA.parent / GUARD.name: GUARD, SHELL.parent / 'plugins' / PLUGIN.name: PLUGIN}
+    for directory in (CONFIG, LUA.parent, SHELL.parent, SHELL.parent / 'plugins'):
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise SystemExit(f'Refusing unexpected configuration directory: {directory}')
+    for path in (LUA, SHELL):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise SystemExit(f'Refusing to edit {path}.')
+    original = LUA.read_bytes().decode()
+    updated = with_guard(original)
+    current = check_bar()
+    manifest = json.loads((PLUGIN / 'manifest.json').read_text())
+    if (not GUARD.is_file() or manifest['id'] != PLUGIN.name or 'bar' not in manifest['kinds']
+            or manifest['entryPoints']['bar'] != 'CutoutBar.qml' or not (PLUGIN / 'CutoutBar.qml').is_file()):
+        raise SystemExit('Incomplete cutout sources; check the dotfiles checkout.')
+    for link, source in links.items():
+        if link.is_symlink():
+            if link.resolve() != source:
+                raise SystemExit(f'Refusing to replace symlink: {link}')
+        elif link.exists() and not (source == GUARD and link.is_file() and link.read_bytes() == GUARD.read_bytes()):
+            raise SystemExit(f'Refusing to replace {link}.')
+
+    for link, source in links.items():
+        if not link.is_symlink():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            if link.exists():  # Migrate an identical copy of the original hand-installed Lua guard.
+                backup(link)
+                link.unlink()
+            link.symlink_to(os.path.relpath(source, link.parent))
+    if live:
+        subprocess.run(['omarchy-shell', 'shell', 'reloadPlugins'], check=True)
+        # On native resolution the plugin delegates to the stock bar unchanged.
+        if current != PLUGIN.name:
+            if SHELL.exists():
+                backup(SHELL)
+            subprocess.run(['omarchy', 'bar', 'use', PLUGIN.name], check=True)
+    if updated != original:
+        saved = backup(LUA)
+        LUA.write_bytes(updated.encode())
+    if not live:
+        print('Staged cutout files only; rerun without --files-only in Omarchy to activate the bar and validate.')
+        return
+    try:
+        subprocess.run(['hyprctl', 'reload'], check=True)
+        check_errors()
+    except (OSError, subprocess.CalledProcessError, SystemExit):
+        if updated != original:
+            shutil.copy2(saved, LUA)
+            subprocess.run(['hyprctl', 'reload'], check=True)
+        raise
+    print('Installed the cutout bar and fullscreen guard (including Super+F).')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        raise SystemExit(str(error)) from error
